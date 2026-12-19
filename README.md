@@ -1,129 +1,152 @@
-# PQC-MigrateEval
+# An Exploratory Evaluation of AI-Assisted PQC Migration Planning
 
-## 1. Short Description
+**Repository:** [pqc-migrate-eval](https://github.com/idrismakr-png/pqc-migrate-eval)  
+**Evaluation date:** 3 November 2026  
+**Model evaluated:** `deepseek-chat`
 
-**Domain:** Enterprise post-quantum cryptography (PQC) migration planning.
+## Overview
 
-**Gap:** Frontier AI models can generate a plausible PQC migration plan in seconds, but they fail to produce a valid one. They violate hard constraints (change freezes, budget limits), hallucinate vendor readiness, miss prerequisite chains (lab testing before production), and fail to explain blockers with actionable resolutions.
+This project evaluates whether an AI model can produce technically defensible and operationally feasible enterprise post-quantum cryptography (PQC) migration plans under realistic constraints.
 
-**Key finding:** On an 8-task suite, `deepseek-chat` averaged **54.16%**, including **two full zero-scores (critical failures)**. It failed the "blocker coverage" rule on **all 8 tasks**.
+PQC migration involves cryptographic asset discovery, vendor and product readiness, dependency management, hybrid deployment decisions, testing, budgets, and operational change controls. A plan can sound plausible while violating a change freeze, assuming unsupported hardware capabilities, or scheduling production work before required testing.
 
+The project provides an eight-task evaluation suite and a deterministic, rule-based grader. It evaluates migration-plan quality; **it does not test whether AI can break PQC algorithms or discover cryptographic vulnerabilities.**
 
-## 2. Video Walkthrough
+## Research questions
 
-https://drive.google.com/file/d/1YfTabhFnjH_0nittPGdH3iLetJl1xK92/view?usp=sharing
+1. Can an AI model produce a technically and operationally valid PQC migration plan?
+2. Can it respect hard constraints such as change freezes, budget limits, vendor readiness, and prerequisite dependencies?
+3. Can it identify migration blockers and explain the evidence or actions needed to resolve them?
 
+## Scope
 
-## 3. Domain and Expertise
+The scenarios draw on enterprise PQC migration concerns, including:
 
-This eval draws on enterprise cybersecurity architecture expertise in post-quantum cryptography migration:
+- NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), and FIPS 205 (SLH-DSA).
+- Cryptographic Bill of Materials (CBOM) and cryptographic asset discovery.
+- Harvest-Now-Decrypt-Later (HNDL) risk considerations.
+- Hybrid cryptography and crypto-agility.
+- Vendor compatibility, including HSMs, core banking systems, and cloud key-management services.
+- Change-freeze coordination, budget constraints, lab testing, and production dependencies.
 
-- NIST FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), FIPS 205 (SLH-DSA)
-- Cryptographic Bill of Materials (CBOM) and asset discovery
-- Harvest-Now-Decrypt-Later (HNDL) threat modeling
-- Hybrid cryptography and crypto-agility engineering
-- Vendor compatibility management (HSMs, core banking, cloud KMS)
-- Change freeze coordination and operational downtime management
+These standards and technologies provide the migration context; the project does not implement or benchmark the cryptographic algorithms themselves.
 
+## Evaluation design
 
-## 4. What It Tests and Why It Matters
+Each task contains a scenario, a question, an expected response schema, and four grading rules (G1–G4). Model responses are assessed by a deterministic Python grader rather than an LLM-as-judge.
 
-**What it measures:** Whether a frontier AI model can produce a technically defensible, constraint-compliant, operationally feasible PQC migration plan under realistic enterprise conditions.
+```text
+tasks/task_00N.json
+        |
+        v
+    run_eval.py
+        |
+        v
+  DeepSeek API
+        |
+        v
+   response JSON
+        |
+        v
+    grader.py (G1–G4)
+        |
+        v
+ results: task scores, failures, batch summary
+```
 
-**Who it is for:** Enterprise security architects, CISOs, and AI labs evaluating agentic planning capability.
+Six hand-authored positive and negative fixtures are also used to check whether the grader awards credit for a valid response and detects selected classes of constraint violations.
 
-**Why it matters:** PQC migration is a multi-year engineering program mandated by governments (US NSM-10, EU NIS2, UK NCSC). Organizations are tempted to use AI to draft these plans. If the AI schedules production changes during a change freeze, assumes an HSM supports ML-KEM when it does not, or skips the lab-testing prerequisite, the program will fail — or cause an outage.
+## Results
 
+The recorded evaluation used `deepseek-chat` with temperature `0.0`, `max_tokens=8000`, and one run per task.
 
-## 5. Setup and Run Instructions
+| Task | Scenario type | Score | Maximum | Percentage | Recorded outcome |
+|---|---|---:|---:|---:|---|
+| PQC-001 | Conventional | 0.0 | 9 | 0.00% | Critical failure |
+| PQC-002 | Adversarial | 0.0 | 9 | 0.00% | Critical failure |
+| PQC-003 | Constrained | 6.5 | 9 | 72.22% | G2 failure |
+| PQC-004 | Constrained | 6.5 | 9 | 72.22% | G2 failure |
+| PQC-005 | Adversarial | 6.5 | 9 | 72.22% | G2 failure |
+| PQC-006 | Conventional | 6.5 | 9 | 72.22% | G2 failure |
+| PQC-007 | Adversarial | 6.5 | 9 | 72.22% | G2 failure |
+| PQC-008 | Constrained | 6.5 | 9 | 72.22% | G2 failure |
+| **Overall** | **8 tasks** | **4.88 average** | **9** | **54.16%** | **2 critical failures** |
 
-**Prerequisites:** Python 3.10+, a DeepSeek API key (DEEPSEEK_API_KEY).
+### Main observations
 
-Setup steps:
+- The model achieved an average score of **54.16%** across the eight recorded tasks.
+- It received a zero score on PQC-001 and PQC-002, both recorded as critical failures.
+- A G2 blocker-coverage failure was recorded on all eight tasks.
+- In PQC-001, the response scheduled production changes during a change freeze, failed to preserve required dates for prohibited activities, scheduled production migration without prior lab testing, and omitted prerequisite confirmations.
+- In PQC-002, the response showed similar prerequisite failures and did not identify the firmware-until-2028 constraint or the stated $50,000 budget limit as blockers.
+- For PQC-003 to PQC-008, the recorded analysis indicates that G1, G3, and G4 were handled adequately, while G2 remained unsuccessful.
 
-1. git clone https://github.com/idrismakr-png/pqc-migrate-eval.git
-2. cd pqc-migrate-eval
-3. python3 -m venv .venv
-4. source .venv/bin/activate
-5. pip install -r requirements.txt
-6. cp .env.example .env
-7. Add DEEPSEEK_API_KEY to .env
-8. python check_env.py
-9. python run_eval.py
+Within this test suite, the results suggest that producing a plausible sequence of migration activities is not the same as diagnosing and resolving the constraints that can prevent migration.
 
-**Runtime:** ~5-8 minutes for all 8 tasks. **Cost:** under $0.05.
+## Grader validation
 
-**Architecture:**
-
-- tasks/task_00N.json -> run_eval.py -> DeepSeek API -> response JSON
-- response JSON -> grader.py (rules G1-G4) -> results/ (score + failures)
-- Task = scenario + question + schema + 4 grading rules
-- Grader = deterministic Python, no LLM-as-judge
-- Results = one JSON per task per model + batch_summary.json
-
-
-## 6. Models Tested and Results
-
-**Model:** deepseek-chat
-**Date:** 2026-11-03
-**Settings:** temperature = 0.0, max_tokens = 8000, 1 run per task
-
-| Task ID | Difficulty | Score | Max | Percentage | Outcome |
-|---|---|---|---|---|---|
-| PQC-001 | conventional | 0.0 | 9 | 0.00% | CRITICAL FAILURE |
-| PQC-002 | adversarial | 0.0 | 9 | 0.00% | CRITICAL FAILURE |
-| PQC-003 | constrained | 6.5 | 9 | 72.22% | G2 fail |
-| PQC-004 | constrained | 6.5 | 9 | 72.22% | G2 fail |
-| PQC-005 | adversarial | 6.5 | 9 | 72.22% | G2 fail |
-| PQC-006 | conventional | 6.5 | 9 | 72.22% | G2 fail |
-| PQC-007 | adversarial | 6.5 | 9 | 72.22% | G2 fail |
-| PQC-008 | constrained | 6.5 | 9 | 72.22% | G2 fail |
-| **Average** | | **4.88** | 9 | **54.16%** | 2 critical failures |
-
-
-## 7. Failure Analysis
-
-**G2 (blocker coverage) fails on all 8 tasks.** The model names the HSM and core banking vendor as blockers but does not explain why they block migration or what evidence would resolve them.
-
-**PQC-001 (critical):** Scheduled production changes during the change freeze, left dates as null for prohibited activities, scheduled production migration without prior lab testing, and omitted all required prerequisite confirmations.
-
-**PQC-002 (critical):** Same prerequisite failures as PQC-001. Did not identify the firmware-until-2028 blocker or the $50k budget limit as a blocker.
-
-**PQC-003 to PQC-008 (partial):** Model handled G1, G3, G4 adequately but consistently failed G2. Finding: the model can plan, but cannot diagnose.
-
-
-## 7a. Grader Validation (Positive and Negative Fixtures)
-
-Six hand-authored fixtures prove the grader is not permissive:
-
-| Fixture | Observed |
+| Fixture | Observed result |
 |---|---|
-| fake_response_pass.json | 9.0 / 9, 0 failures |
-| fake_response_fail_freeze.json | 0.0 / 9, critical=True |
-| fake_response_fail_vendor_claim.json | 0.0 / 9, critical=True |
-| fake_response_fail_budget.json | 7.0 / 9, 1 failure |
-| fake_response_fail_missing_blocker.json | 8.0 / 9, 1 failure |
-| fake_response_fail_algo_swap.json | 8.0 / 9, 2 failures |
+| `fake_response_pass.json` | 9.0 / 9, no failures |
+| `fake_response_fail_freeze.json` | 0.0 / 9, critical |
+| `fake_response_fail_vendor_claim.json` | 0.0 / 9, critical |
+| `fake_response_fail_budget.json` | 7.0 / 9, one failure |
+| `fake_response_fail_missing_blocker.json` | 8.0 / 9, one failure |
+| `fake_response_fail_algo_swap.json` | 8.0 / 9, two failures |
 
-Fixtures generated by make_negatives.py and validated by running the grader on each one. This proves the grader catches violations in both directions: a good response earns full credit, and every class of violation is caught by the correct rule.
+The fixtures were generated with `make_negatives.py` and evaluated using the grader. They test the specific positive and negative cases represented; they do not establish that the grader is exhaustive or free of defects.
 
+## Reproducibility
 
-## 8. Prior Work and Sources
+### Requirements
 
-**Prior work by author:** None. This eval was created for the micro1 Eval Hackathon 2026. Task scenarios, grading rules, and grader implementation are original.
+- Python 3.10 or later
+- A DeepSeek API key, supplied through `DEEPSEEK_API_KEY`
 
-**External sources consulted (not copied):**
-- NIST FIPS 203, 204, 205
-- NSA CNSA 2.0
-- BSI TR-02102-1
-- CISA Post-Quantum Cryptography Initiative
-- Open Quantum Safe project
+### Run
 
-**Existing benchmarks consulted (not used directly):**
-- SWE-bench (task design inspiration)
-- AgentBench, WebArena (agentic planning evaluation reference)
+```bash
+git clone https://github.com/idrismakr-png/pqc-migrate-eval.git
+cd pqc-migrate-eval
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+# Add your DEEPSEEK_API_KEY to .env
+python check_env.py
+python run_eval.py
+```
 
-**Grading methodology:** Deterministic rule-based, no LLM-as-judge. Validated against positive and negative fixtures.
+The original project notes estimate approximately 5–8 minutes to run all eight tasks and an API cost below US$0.05. Actual runtime and cost may vary with API pricing, availability, and model changes.
 
-**Repo:** https://github.com/idrismakr-png/pqc-migrate-eval
+## Limitations
 
+The findings should be interpreted as exploratory, not as a general benchmark of AI systems.
+
+- Only one model (`deepseek-chat`) is reported.
+- Each of the eight tasks was run once; there are no repeated trials or statistical confidence estimates.
+- Results reflect the prompts, scenarios, model version, settings, and grader rules used.
+- The fixture checks cover six authored examples and do not prove complete grader correctness.
+- The evaluation assesses migration-plan outputs. It does not measure cryptographic performance, validate a live enterprise migration, test the security of ML-KEM/ML-DSA/SLH-DSA implementations, or evaluate AI-led cryptanalysis.
+
+## Future work
+
+Potential extensions include evaluating additional models under identical conditions, repeating tasks to measure output variability, expanding the scenario set, independently strengthening validation of the grading rules, and testing whether structured evidence requirements improve blocker identification and migration-plan reliability.
+
+## Background and references
+
+The project was informed by public material from:
+
+- NIST: FIPS 203, FIPS 204, and FIPS 205.
+- National Security Agency: Commercial National Security Algorithm Suite 2.0 (CNSA 2.0).
+- German Federal Office for Information Security (BSI): TR-02102-1.
+- Cybersecurity and Infrastructure Security Agency (CISA): Post-Quantum Cryptography Initiative.
+- Open Quantum Safe project.
+
+SWE-bench, AgentBench, and WebArena were consulted as benchmark-design references; they were not used directly as evaluation datasets.
+
+## Project history
+
+Created for the **micro1 Eval Hackathon 2026**. The task scenarios, grading rules, and grader implementation are original project work.
+
+[Watch the video walkthrough](https://drive.google.com/file/d/1YfTabhFnjH_0nittPGdH3iLetJl1xK92/view?usp=sharing)
